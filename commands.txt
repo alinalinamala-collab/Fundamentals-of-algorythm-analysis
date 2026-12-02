@@ -1,0 +1,8 @@
+CREATE cats (id INDEXED, name INDEXED, favourite_food);
+INSERT INTO cats ("1", "Murzik", "Sausages");
+INSERT cats ("2", "Pushok", "Fish");
+INSERT INTO cats ("3", "Barsik", "Milk");
+
+SELECT FROM cats;
+SELECT FROM cats WHERE name > "Barsik";
+SELECT FROM cats ORDER_BY name ASC, id DESC;
