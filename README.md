@@ -1,20 +1,127 @@
-# Simple DBMS (Part 1: CLI & Command Parser)
-A lightweight console Database Management System (DBMS) implementation in Python. The first phase of this project provides an interactive Command Line Interface (CLI / REPL) and a syntax parsing engine for SQL-like commands.
-Built entirely using Python's standard library (⁠sys⁠, ⁠re⁠) with zero external dependencies.
-## Features (⁠part1⁠)
- ### REPL Interface (Read-Eval-Print Loop):
- <br> Reads input line-by-line from standard input (⁠sys.stdin⁠).</br>
- <br>Supports multi-line statement buffering (executes when encountering ⁠;⁠).</br>
- <br>Gracefully catches syntax errors without crashing the main loop.</br>
- ### Command Parsing & Validation:
- <br> Syntax validation for ⁠CREATE⁠, ⁠INSERT⁠, and ⁠SELECT⁠ statements via regular expressions.</br>
- <br>Verifies table existence and column count matches during insertions.</br>
- <br>Automatically strips single-line comments (⁠//⁠).</br>
-## Command Syntax
-| Command | Description | Example |
-| :--- | :--- | :--- |
-| CREATE | Create table structure | CREATE users(id, name, email); | 
-| INSERT | Validation of data insertion into a table | INSERT INTO users("1", "Ivan", "email"); |
-| SELECT | Request to view data from the table | SELECT FROM users; |
+# Реляційна модель бази даних із підтримкою сортування (Варіант №1)
 
-** All command must end with ;
+Консольний застосунок на Python, що реалізує спрощену реляційну систему керування базами даних (СКБД) із підтримкою створення таблиць, додавання рядкових записів, фільтрації (`WHERE`), багаторівневого сортування (`ORDER_BY`) та форматованого виводу у вигляді ASCII-таблиць.
+
+Проєкт розроблено в межах лабораторної роботи з курсу **«Основи аналізу алгоритмів» (ОАА)**.
+
+---
+
+## Структура проєкту
+
+Архітектура застосунку побудована за принципом розділення відповідальності та складається з таких модулів:
+
+* **`main.py`** — точка входу (CLI). Зчитує команди зі стандартного потоку вводу (`sys.stdin`), підтримує багаторядкові запити до символу `;`, обробляє винятки та виводить результати або повідомлення про помилки (`sys.stderr`).
+* **`database.py`** — клас `Database`. Керує словником таблиць, очищує вхідні запити від однорядкових коментарів (`//`) та зайвих пробілів, виконує первинний парсинг команд (`CREATE`, `INSERT`, `SELECT`) за допомогою регулярних виразів.
+* **`table.py`** — клас `Table`. Відповідає за збереження структури стовпців та рядків даних, парсинг умов `WHERE` та правил `ORDER_BY`, виконання лексикографічної фільтрації, стабільного багаторівневого сортування та генерацію ASCII-таблиць.
+* **`benchmark_select.py`** *(опціонально)* — скрипт для тестування продуктивності операції `SELECT` на обсягах у 1\,000 та 10\,000 рядків/операцій.
+
+---
+
+## Запуск проєкту
+
+Для роботи потрібен **Python 3.x** (жодних сторонніх бібліотек встановлювати не потрібно — використовуються лише стандартні модулі `sys`, `re`, `time`, `random`, `string`).
+
+### 1. Інтерактивний режим (введення команд вручну)
+Запустіть головний файл у терміналі:
+```bash
+python3 main.py
+```
+Вводьте команди по черзі, завершуючи кожну крапкою з комою `;`. Для виходу натисніть `Ctrl + C` або `Ctrl + D`.
+
+### 2. Пакетний режим (запуск із файлу)
+Запишіть команди у текстовий файл (наприклад, `commands.txt`) та передайте його на стандартний ввід:
+```bash
+python3 main.py < commands.txt
+```
+
+### 3. Запуск тесту продуктивності (`SELECT`)
+```bash
+python3 benchmark_select.py
+```
+
+---
+
+## Підтримувані команди та синтаксис
+
+Усі стовпці у таблицях мають **рядковий тип даних**, а порівняння та сортування виконуються у **лексикографічному порядку**. Ключові слова нечутливі до регістру, тоді як ідентифікатори (назви таблиць і стовпців) та рядкові літерали є чутливими до регістру.
+
+### 1. Створення таблиці (`CREATE`)
+```sql
+CREATE table_name (column_name [INDEXED] [, ...]);
+```
+* **Опис:** створює таблицю з указаними стовпцями. Необов'язкове ключове слово `INDEXED` розпізнається парсером (зарезервовано для розширення функціоналу індексації).
+* **Приклади:**
+  ```sql
+  CREATE students (name, group);
+  CREATE cats (id INDEXED, name INDEXED, favourite_food);
+  ```
+
+### 2. Додавання даних (`INSERT`)
+```sql
+INSERT [INTO] table_name ("value" [, ...]);
+```
+* **Опис:** додає новий рядок до таблиці. Кількість значень у подвійних лапках має точно збігатися з кількістю стовпців. Ключове слово `INTO` є необов'язковим.
+* **Приклади:**
+  ```sql
+  INSERT INTO cats ("1", "Murzik", "Sausages");
+  INSERT cats ("2", "Pushok", "Fish");
+  ```
+
+### 3. Вибірка даних (`SELECT`)
+```sql
+SELECT FROM table_name
+  [WHERE column_name_1 > (column_name_2 | "value")]
+  [ORDER_BY column_name [(ASC | DESC)] [, ...]];
+```
+* **Опис:**
+  * Повертає всі стовпці таблиці в порядку їх створення.
+  * **`WHERE`** *(опціонально)*: фільтрує рядки за бінарною умовою `>` (порівняння стовпця з рядковою константою або з іншим стовпцем таблиці).
+  * **`ORDER_BY`** *(опціонально, суворо після `WHERE`)*: виконує багаторівневе лексикографічне сортування за одним або кількома стовпцями. Порядок за замовчуванням — прямий (`ASC`), також підтримується зворотний (`DESC`).
+* **Приклади:**
+  ```sql
+  SELECT FROM cats;
+  SELECT FROM cats WHERE name > "Murzik";
+  SELECT FROM cats ORDER_BY name ASC, id DESC;
+  ```
+
+---
+
+## Приклад роботи
+
+**Вхідні команди:**
+```sql
+CREATE cats (id INDEXED, name INDEXED, favourite_food);
+INSERT INTO cats ("1", "Murzik", "Sausages");
+INSERT cats ("2", "Pushok", "Fish");
+INSERT INTO cats ("3", "Barsik", "Milk");
+
+SELECT FROM cats ORDER_BY name ASC;
+```
+
+**Вивід у консоль:**
+```text
+Table cats has been created.
+1 row has been inserted into cats.
+1 row has been inserted into cats.
+1 row has been inserted into cats.
++----+--------+----------------+
+| id |  name  | favourite_food |
++----+--------+----------------+
+| 3  | Barsik | Milk           |
+| 1  | Murzik | Sausages       |
+| 2  | Pushok | Fish           |
++----+--------+----------------+
+```
+
+---
+
+## Оцінка складності алгоритмів
+
+Нехай N — кількість рядків у таблиці, K — кількість стовпців, M — кількість критеріїв сортування у `ORDER_BY`:
+
+| Операція | Часова складність | Просторова складність | Примітка |
+| :--- | :---: | :---: | :--- |
+| **`INSERT`** | O(K) | O(K) | Перевірка кількості стовпців та додавання списку в кінець `self.rows` (O(1) амортизовано) |
+| **`SELECT` (без умов)** | O(N * K) | O(N * K) | Копіювання рядків та форматування ASCII-таблиці |
+| **`SELECT` + `WHERE`** | O(N) | O(N) | Лінійний прохід по таблиці для перевірки умови порівняння |
+| **`SELECT` + `ORDER_BY`** | O(M * N *log N) | O(N) | Послідовне застосування стабільного сортування (Timsort) від другорядних критеріїв до головного |
